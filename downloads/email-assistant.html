@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Email Assistant</title>
+<style>
+  :root {
+    --navy: #0b2a5b;
+    --navy-2: #143d7f;
+    --navy-soft: #e8eef8;
+    --bg: #f4f6fb;
+    --white: #ffffff;
+    --text: #1b2433;
+    --muted: #6b778c;
+    --border: #dde3ee;
+    --error-bg: #fdecec;
+    --error-text: #a12626;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+  }
+  .app {
+    width: 100%;
+    max-width: 860px;
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--white);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 20px;
+    background: var(--navy);
+    color: var(--white);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .logo {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: var(--white); color: var(--navy);
+    display: grid; place-items: center;
+    font-weight: 800; font-size: 14px; flex-shrink: 0;
+  }
+  .brand h1 { font-size: 18px; font-weight: 650; letter-spacing: 0.2px; }
+  .brand p { font-size: 12px; opacity: 0.75; margin-top: 2px; }
+  .status-dot {
+    display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    background: #f0b429; margin-right: 6px; vertical-align: middle;
+  }
+  .status-dot.ok { background: #3ccf7a; }
+  .header-actions { display: flex; gap: 8px; flex-shrink: 0; }
+  .icon-btn {
+    background: rgba(255,255,255,0.12);
+    color: var(--white);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    transition: background 0.15s;
+  }
+  .icon-btn:hover { background: rgba(255,255,255,0.22); }
+  .icon-btn svg { width: 16px; height: 16px; }
+
+  /* Chat */
+  #chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    background: var(--bg);
+  }
+  .row { display: flex; gap: 10px; align-items: flex-end; }
+  .row.user { justify-content: flex-end; }
+  .avatar {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: var(--navy); color: var(--white);
+    display: grid; place-items: center;
+    font-size: 11px; font-weight: 700; flex-shrink: 0;
+  }
+  .bubble {
+    max-width: 75%;
+    padding: 11px 15px;
+    border-radius: var(--radius);
+    font-size: 15px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+  .row.user .bubble {
+    background: var(--navy-2);
+    color: var(--white);
+    border-bottom-right-radius: 4px;
+  }
+  .row.ai .bubble {
+    background: var(--white);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+  }
+  .row.error .bubble {
+    background: var(--error-bg);
+    color: var(--error-text);
+    border: 1px solid #f3c4c4;
+    border-bottom-left-radius: 4px;
+  }
+  .row.error .avatar { background: var(--error-text); }
+
+  .welcome {
+    margin: auto;
+    text-align: center;
+    max-width: 460px;
+    color: var(--muted);
+    padding: 20px;
+  }
+  .welcome h2 { color: var(--navy); font-size: 22px; margin-bottom: 8px; }
+  .welcome p { font-size: 14px; line-height: 1.5; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 18px; }
+  .chip {
+    background: var(--white);
+    border: 1px solid var(--border);
+    color: var(--navy);
+    padding: 8px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .chip:hover { border-color: var(--navy-2); background: var(--navy-soft); }
+
+  /* Typing indicator */
+  .typing { display: flex; gap: 5px; padding: 4px 2px; }
+  .typing span {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--navy-2); opacity: 0.35;
+    animation: blink 1.2s infinite ease-in-out;
+  }
+  .typing span:nth-child(2) { animation-delay: 0.2s; }
+  .typing span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink {
+    0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+    40% { opacity: 1; transform: translateY(-3px); }
+  }
+
+  /* Composer */
+  .composer {
+    padding: 14px 20px 18px;
+    background: var(--white);
+    border-top: 1px solid var(--border);
+  }
+  .composer-box {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 8px 8px 8px 14px;
+    background: var(--white);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .composer-box:focus-within {
+    border-color: var(--navy-2);
+    box-shadow: 0 0 0 3px rgba(20,61,127,0.12);
+  }
+  textarea {
+    flex: 1;
+    border: none;
+    outline: none;
+    resize: none;
+    font: inherit;
+    font-size: 15px;
+    line-height: 1.45;
+    max-height: 160px;
+    padding: 6px 0;
+    color: var(--text);
+    background: transparent;
+  }
+  #sendBtn {
+    background: var(--navy);
+    color: var(--white);
+    border: none;
+    border-radius: 10px;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: background 0.15s, opacity 0.15s;
+  }
+  #sendBtn:hover:not(:disabled) { background: var(--navy-2); }
+  #sendBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .hint { font-size: 11.5px; color: var(--muted); margin-top: 8px; text-align: center; }
+
+  /* Settings modal */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(11,42,91,0.35);
+    display: none;
+    align-items: center; justify-content: center;
+    padding: 16px;
+    z-index: 10;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--white);
+    width: 100%; max-width: 480px;
+    border-radius: 16px;
+    padding: 22px;
+    box-shadow: 0 20px 50px rgba(11,42,91,0.25);
+  }
+  .modal h3 { color: var(--navy); font-size: 18px; margin-bottom: 4px; }
+  .modal .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .field input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font: inherit; font-size: 14px;
+    outline: none;
+  }
+  .field input:focus { border-color: var(--navy-2); box-shadow: 0 0 0 3px rgba(20,61,127,0.12); }
+  .field small { display: block; color: var(--muted); font-size: 12px; margin-top: 5px; line-height: 1.4; }
+  .session-box {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    background: var(--navy-soft);
+    color: var(--navy);
+    padding: 8px 10px;
+    border-radius: 8px;
+    word-break: break-all;
+  }
+  .modal-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+  .btn {
+    border-radius: 10px; padding: 9px 16px;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--border); background: var(--white); color: var(--navy);
+  }
+  .btn:hover { background: var(--navy-soft); }
+  .btn.primary { background: var(--navy); color: var(--white); border-color: var(--navy); }
+  .btn.primary:hover { background: var(--navy-2); }
+  .btn-group { display: flex; gap: 8px; }
+
+  @media (max-width: 600px) {
+    .bubble { max-width: 85%; }
+    .brand p { display: none; }
+    .icon-btn .label { display: none; }
+    #chat { padding: 16px 12px; }
+    .composer { padding: 10px 12px 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="logo">AI</div>
+      <div>
+        <h1>AI Email Assistant · Offline demo</h1>
+        <p><span class="status-dot" id="statusDot"></span><span id="statusText">Not configured</span></p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="newChatBtn" title="Start a new conversation">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        <span class="label">New chat</span>
+      </button>
+      <button class="icon-btn" id="settingsBtn" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span class="label">Settings</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="chat" aria-live="polite"></main>
+
+  <div class="composer">
+    <div class="composer-box">
+      <textarea id="input" rows="1" placeholder="Ask me to draft, reply to, or summarise an email..."></textarea>
+      <button id="sendBtn" disabled>Send</button>
+    </div>
+    <div class="hint">Enter to send &middot; Shift + Enter for a new line</div>
+  </div>
+</div>
+
+<!-- Settings -->
+<div class="overlay" id="settingsOverlay" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="modal">
+    <h3 id="settingsTitle">Settings</h3>
+    <p class="sub">Offline reference: settings are illustrative only. Do not enter a private URL.</p>
+    <div class="field">
+      <label for="urlInput">n8n Chat Trigger URL</label>
+      <input id="urlInput" type="url" placeholder="https://your-n8n.com/webhook/xxxx-xxxx/chat" autocomplete="off">
+      <small>Copy the Chat URL from your Chat Trigger node (it usually ends in <b>/chat</b>). This demonstration does not contact any server.</small>
+    </div>
+    <div class="field">
+      <label>Current session ID</label>
+      <div class="session-box" id="sessionDisplay"></div>
+      <small>Sent with every message so n8n Simple Memory can remember this conversation.</small>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="testBtn">Test connection</button>
+      <div class="btn-group">
+        <button class="btn" id="cancelBtn">Cancel</button>
+        <button class="btn primary" id="saveBtn">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- Storage helpers (safe if storage is blocked) ----------
+  var store = {
+    get: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var KEY_URL = "emailGuide.demoUrl";
+  var KEY_SESSION = "emailGuide.demoSession";
+  var REQUEST_TIMEOUT_MS = 120000;
+
+  // ---------- State ----------
+  var webhookUrl = store.get(KEY_URL) || "";
+  var sessionId = store.get(KEY_SESSION) || newSessionId();
+  store.set(KEY_SESSION, sessionId);
+  var busy = false;
+
+  // ---------- Elements ----------
+  var chat = document.getElementById("chat");
+  var input = document.getElementById("input");
+  var sendBtn = document.getElementById("sendBtn");
+  var overlay = document.getElementById("settingsOverlay");
+  var urlInput = document.getElementById("urlInput");
+  var sessionDisplay = document.getElementById("sessionDisplay");
+  var statusDot = document.getElementById("statusDot");
+  var statusText = document.getElementById("statusText");
+
+  function newSessionId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+    return "sess-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+  }
+
+  function updateStatus() {
+    if (webhookUrl) {
+      statusDot.classList.add("ok");
+      statusText.textContent = "URL configured (demo only)";
+    } else {
+      statusDot.classList.remove("ok");
+      statusText.textContent = "Offline training demo";
+    }
+  }
+
+  // ---------- Rendering ----------
+  function showWelcome() {
+    chat.innerHTML = "";
+    var w = document.createElement("div");
+    w.className = "welcome";
+    w.innerHTML =
+      "<h2>How can I help with your email?</h2>" +
+      "<p>Draft new emails, write replies, fix tone, or summarise long threads.</p>" +
+      '<div class="chips"></div>';
+    var chips = w.querySelector(".chips");
+    [
+      "Draft a polite follow-up email to a client",
+      "Make this email sound more professional",
+      "Write a short reply declining a meeting"
+    ].forEach(function (t) {
+      var c = document.createElement("button");
+      c.className = "chip";
+      c.textContent = t;
+      c.addEventListener("click", function () {
+        input.value = t;
+        autoResize();
+        toggleSend();
+        input.focus();
+      });
+      chips.appendChild(c);
+    });
+    chat.appendChild(w);
+  }
+
+  function clearWelcome() {
+    var w = chat.querySelector(".welcome");
+    if (w) w.remove();
+  }
+
+  function addMessage(role, text) {
+    clearWelcome();
+    var row = document.createElement("div");
+    row.className = "row " + role;
+    if (role !== "user") {
+      var av = document.createElement("div");
+      av.className = "avatar";
+      av.textContent = role === "error" ? "!" : "AI";
+      row.appendChild(av);
+    }
+    var bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = text; // textContent = safe plain text, no HTML injection
+    row.appendChild(bubble);
+    chat.appendChild(row);
+    scrollToBottom();
+    return row;
+  }
+
+  function addTyping() {
+    clearWelcome();
+    var row = document.createElement("div");
+    row.className = "row ai";
+    row.innerHTML =
+      '<div class="avatar">AI</div>' +
+      '<div class="bubble"><div class="typing" aria-label="AI is typing"><span></span><span></span><span></span></div></div>';
+    chat.appendChild(row);
+    scrollToBottom();
+    return row;
+  }
+
+  function scrollToBottom() {
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  // ---------- Text cleanup: strip common Markdown into clean plain text ----------
+  function toPlainText(s) {
+    if (typeof s !== "string") s = String(s == null ? "" : s);
+    return s
+      .replace(/\r\n/g, "\n")
+      .replace(/```[a-zA-Z0-9]*\n?([\s\S]*?)```/g, "$1")   // code fences
+      .replace(/`([^`]+)`/g, "$1")                          // inline code
+      .replace(/^#{1,6}\s+/gm, "")                          // headings
+      .replace(/\*\*([^*]+)\*\*/g, "$1")                    // bold
+      .replace(/__([^_]+)__/g, "$1")
+      .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1$2")            // italics
+      .replace(/^\s*[-*+]\s+/gm, "• ")                      // bullets
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)")       // links
+      .replace(/<[^>]+>/g, "")                              // stray HTML tags
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+
+  // ---------- Extract the reply from whatever shape n8n returns ----------
+  function extractReply(raw) {
+    var trimmed = (raw || "").trim();
+    if (!trimmed) return "";
+
+    // 1) Normal JSON response, e.g. { "output": "..." }
+    try {
+      return fromJson(JSON.parse(trimmed));
+    } catch (e) { /* not single JSON */ }
+
+    // 2) Streaming response (newline-delimited JSON chunks)
+    var lines = trimmed.split(/\n+/);
+    var pieces = [];
+    var parsedAny = false;
+    lines.forEach(function (line) {
+      try {
+        var obj = JSON.parse(line);
+        parsedAny = true;
+        if (obj && obj.type === "item" && typeof obj.content === "string") pieces.push(obj.content);
+        else if (obj && obj.type !== "begin" && obj.type !== "end") {
+          var t = fromJson(obj);
+          if (t) pieces.push(t);
+        }
+      } catch (e) { /* skip */ }
+    });
+    if (parsedAny) return pieces.join("");
+
+    // 3) Plain text
+    return trimmed;
+  }
+
+  function fromJson(data) {
+    if (data == null) return "";
+    if (typeof data === "string") return data;
+    if (Array.isArray(data)) return data.length ? fromJson(data[0]) : "";
+    var keys = ["output", "text", "response", "message", "reply", "answer", "content"];
+    for (var i = 0; i < keys.length; i++) {
+      var v = data[keys[i]];
+      if (typeof v === "string" && v.trim()) return v;
+      if (v && typeof v === "object") {
+        var nested = fromJson(v);
+        if (nested) return nested;
+      }
+    }
+    if (data.json) return fromJson(data.json);
+    return JSON.stringify(data, null, 2);
+  }
+
+  // ---------- Talk to n8n ----------
+  function callN8n(message) {
+    return Promise.resolve("SIMULATION ONLY: No mailbox was accessed and no email was sent. Sample request received: " + message);
+  }
+
+  function describeError(err) {
+    if (err && err.name === "AbortError") {
+      return "The request timed out after " + (REQUEST_TIMEOUT_MS / 1000) +
+        " seconds. Your n8n workflow may be slow or stuck — please check its executions and try again.";
+    }
+    if (err && err.status) {
+      var s = err.status;
+      var detail = "";
+      try {
+        var j = JSON.parse(err.body);
+        detail = j.message || j.error || "";
+      } catch (e) { detail = ""; }
+      var hint =
+        s === 404 ? "The URL was not found. Check that the Chat URL is correct and the workflow is ACTIVE (test URLs only work while 'Listen for test event' is running)." :
+        s === 401 || s === 403 ? "Access denied. Check the Chat Trigger's authentication and 'Allowed Origins' settings." :
+        s >= 500 ? "n8n hit an error while running the workflow. Open the Executions tab in n8n to see what failed." :
+        "n8n rejected the request.";
+      return "n8n returned an error (HTTP " + s + "). " + hint + (detail ? "\n\nDetails: " + detail : "");
+    }
+    return "Could not reach n8n. Please check that:\n" +
+      "• The Chat Trigger URL in Settings is correct\n" +
+      "• Your n8n workflow is active and your n8n server is online\n" +
+      "• The Chat Trigger allows this page's origin (CORS — set Allowed Origins to * while testing)\n" +
+      "• You are connected to the internet";
+  }
+
+  function send() {
+    var text = input.value.trim();
+    if (!text || busy) return;
+
+    if (false) {
+      addMessage("user", text);
+      input.value = "";
+      autoResize();
+      toggleSend();
+      addMessage("error", "No n8n Chat Trigger URL is set yet. Click Settings in the top-right corner, paste your URL, and send your message again.");
+      return;
+    }
+
+    addMessage("user", text);
+    input.value = "";
+    autoResize();
+    setBusy(true);
+    var typing = addTyping();
+
+    callN8n(text)
+      .then(function (reply) {
+        typing.remove();
+        var clean = toPlainText(reply);
+        addMessage("ai", clean || "(The workflow ran but returned an empty response. Check that your AI Agent's output is returned by the Chat Trigger.)");
+      })
+      .catch(function (err) {
+        typing.remove();
+        addMessage("error", describeError(err));
+      })
+      .finally(function () {
+        setBusy(false);
+        input.focus();
+      });
+  }
+
+  // ---------- Composer behaviour ----------
+  function setBusy(b) {
+    busy = b;
+    input.disabled = b;
+    toggleSend();
+  }
+  function toggleSend() {
+    sendBtn.disabled = busy || !input.value.trim();
+  }
+  function autoResize() {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 160) + "px";
+  }
+
+  input.addEventListener("input", function () { autoResize(); toggleSend(); });
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      send();
+    }
+  });
+  sendBtn.addEventListener("click", send);
+
+  // ---------- New chat ----------
+  document.getElementById("newChatBtn").addEventListener("click", function () {
+    if (busy) return;
+    sessionId = newSessionId();
+    store.set(KEY_SESSION, sessionId);
+    showWelcome();
+    input.focus();
+  });
+
+  // ---------- Settings ----------
+  function openSettings() {
+    urlInput.value = webhookUrl;
+    sessionDisplay.textContent = sessionId;
+    overlay.classList.add("open");
+    setTimeout(function () { urlInput.focus(); }, 30);
+  }
+  function closeSettings() { overlay.classList.remove("open"); }
+
+  function validUrl(u) {
+    try {
+      var p = new URL(u);
+      return p.protocol === "http:" || p.protocol === "https:";
+    } catch (e) { return false; }
+  }
+
+  document.getElementById("settingsBtn").addEventListener("click", openSettings);
+  document.getElementById("cancelBtn").addEventListener("click", closeSettings);
+  overlay.addEventListener("click", function (e) { if (e.target === overlay) closeSettings(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && overlay.classList.contains("open")) closeSettings();
+  });
+
+  document.getElementById("saveBtn").addEventListener("click", function () {
+    var u = urlInput.value.trim();
+    if (u && !validUrl(u)) {
+      alert("Please enter a valid URL starting with http:// or https://");
+      return;
+    }
+    webhookUrl = u;
+    store.set(KEY_URL, webhookUrl);
+    updateStatus();
+    closeSettings();
+  });
+
+  document.getElementById("testBtn").addEventListener("click", function () {
+    var btn = this;
+    var u = urlInput.value.trim();
+    if (!validUrl(u)) {
+      alert("Please enter a valid URL first.");
+      return;
+    }
+    var previous = webhookUrl;
+    webhookUrl = u;
+    btn.disabled = true;
+    btn.textContent = "Testing...";
+    callN8n("Hello! This is a connection test.")
+      .then(function (reply) {
+        alert("Offline demo responded!\n\nn8n replied:\n" + toPlainText(reply).slice(0, 300));
+      })
+      .catch(function (err) {
+        alert(describeError(err));
+      })
+      .finally(function () {
+        webhookUrl = previous;
+        btn.disabled = false;
+        btn.textContent = "Test connection";
+      });
+  });
+
+  // ---------- Init ----------
+  updateStatus();
+  showWelcome();
+  input.focus();
+})();
+</script>
+</body>
+</html>

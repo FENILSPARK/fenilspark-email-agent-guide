@@ -1,0 +1,9 @@
+Create a responsive AI Email Assistant as one self-contained index.html using HTML, CSS and vanilla JavaScript. Include a navy-and-white chat interface, message bubbles, input, Send, Settings, New Chat, session ID, loading indicator and clear errors. Use fictional email data and simulated responses only. Do not contact external services or request credentials. Keep all dependencies inline. Provide the complete file.
+
+Improve the existing offline Email Assistant without rebuilding it. Preserve the current message handling and session logic. Add four suggestion cards, a New Chat button that resets the conversation ID, Settings, a three-dot loading indicator, clear errors and mobile responsive layout. Preserve the no-network simulation boundary. Return the complete updated index.html and list the tests to run.
+
+Improve mobile layout, keyboard navigation and focus visibility in the supplied offline HTML.
+
+Design a demo-only settings panel with non-sensitive local preferences.
+
+Write clear user-facing errors for offline simulation, missing input and malformed sample data.

@@ -1,0 +1,8 @@
+Offline training checklist
+- Chat responds to Hi
+- New Chat resets session
+- No external network requests from demo
+- Draft preview and simulated approval work
+- Changed draft requires review again
+- Mobile layout works
+- No credentials or private URLs in public files
